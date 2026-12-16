@@ -114,3 +114,18 @@ def test_bbml_rejects_b_and_names_replacement():
     with pytest.raises(client.BlackboardError, match=r"<b> \(use <strong>\)"):
         client.check_bbml("<p><b>x</b></p>")
     client.check_bbml("<p><strong>x</strong> <a href='u'>y</a></p>")
+
+
+def test_paged_sends_the_next_page_link_with_its_query(fake_blackboard):
+    # httpx 0.28 drops a URL's query string when the request is also given
+    # params={}: the follow-up page went out as a bare /users, Learn answered
+    # with every member again and unexpanded, and members past the first 100
+    # (five enrolled students on a course of 105, 16 Dec 2026) never arrived.
+    rows = run(client._paged("/v1/courses/_1_1/users", {"expand": "user", "fields": "userId,user.name"}))
+    ids = [r["userId"] for r in rows]
+    assert len(ids) == len(set(ids)) == 105
+    assert all(r.get("user") for r in rows)
+    second = fake_blackboard.urls[-1]
+    assert second.params["offset"] == "100"
+    assert second.params["expand"] == "user"
+    assert second.params["fields"] == "userId,user.name"

@@ -140,9 +140,16 @@ async def _download(path: str) -> bytes:
 
 
 async def _paged(path: str, params: dict[str, Any] | None = None, limit: int = 200) -> list[dict]:
-    """Follow Blackboard's paging links until exhausted or `limit` rows collected."""
+    """Follow Blackboard's paging links until exhausted or `limit` rows collected.
+
+    A `nextPage` link already carries the whole query (offset, limit, expand,
+    fields), so it goes out with params=None. httpx 0.28 replaces a URL's
+    query with whatever `params` holds, even an empty dict: with params={}
+    the second page lost its offset, Learn sent the first rows again without
+    `expand`, and every row past the first page was dropped (16 Dec 2026).
+    """
     out: list[dict] = []
-    query = dict(params or {})
+    query: dict[str, Any] | None = dict(params or {})
     query.setdefault("limit", 100)
     next_path: str | None = path
 
@@ -151,7 +158,7 @@ async def _paged(path: str, params: dict[str, Any] | None = None, limit: int = 2
         out.extend(payload.get("results", []))
         next_url = payload.get("paging", {}).get("nextPage")
         next_path = next_url.replace("/learn/api/public", "") if next_url else None
-        query = {}
+        query = None
 
     return out[:limit]
 
