@@ -160,3 +160,15 @@ def test_set_question_points_patches_every_question_and_reports_misses(monkeypat
     assert out["questions"] == 2
     assert [o["id"] for o in out["not_applied"]] == ["_4_1"]
     assert all(c[3] == {"points": 1.5} for c in calls if c[0] == "PATCH")
+
+
+def test_students_and_grades_past_the_first_page_once_each(fake_blackboard):
+    students = run(server.bb_list_students("_1_1", role="Student"))
+    assert len(students) == len({s["userId"] for s in students}) == 104
+    assert students[-1] == {"userId": "_104_1", "name": "Given104 Family104", "email": "s104@icatt.it",
+                            "studentId": "4000104", "role": "Student"}
+
+    rows = run(server.bb_list_grades("_1_1", "_c_1"))["rows"]
+    assert len(rows) == len({r["userId"] for r in rows}) == 104
+    assert all(r["name"] and r["studentId"] for r in rows)
+    assert rows[-1]["score"] == 104 % 31
